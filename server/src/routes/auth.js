@@ -64,7 +64,7 @@ router.post('/register', authLimiter, async (req, res, next) => {
     if (requiresApproval) {
       return res.status(201).json({
         pendingApproval: true,
-        message: 'Account created! Awaiting Super Admin approval before you can sign in.',
+        message: 'Account created! Your account is awaiting approval before you can sign in.',
       });
     }
 
@@ -130,13 +130,13 @@ router.post('/login', authLimiter, async (req, res, next) => {
 
     if (user.approvalStatus === 'pending') {
       return res.status(403).json({
-        error: 'Your account is pending Super Admin approval.',
+        error: 'Your account is pending approval. Please try again later.',
       });
     }
 
     if (user.approvalStatus === 'rejected') {
       return res.status(403).json({
-        error: 'Your account registration was declined by the Super Admin.',
+        error: 'Your account registration was not approved. Please contact the administrator.',
       });
     }
 
