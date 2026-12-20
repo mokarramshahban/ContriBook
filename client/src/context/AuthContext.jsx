@@ -82,10 +82,13 @@ export function AuthProvider({ children }) {
       method: 'POST',
       body: JSON.stringify({ name, email, password }),
     });
+    if (data.pendingApproval) {
+      return data;
+    }
     setToken(data.token);
     writeCachedUser(data.user);
     setUser(data.user);
-    return data.user;
+    return data;
   }
 
   async function changePassword(currentPassword, newPassword) {

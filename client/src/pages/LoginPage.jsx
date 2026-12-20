@@ -43,7 +43,13 @@ export function LoginPage() {
       if (mode === 'login') {
         await login(email.trim(), password);
       } else {
-        await register(name.trim(), email.trim(), password);
+        const res = await register(name.trim(), email.trim(), password);
+        if (res?.pendingApproval) {
+          setNotice(res.message);
+          setPassword('');
+          setMode('login');
+          return;
+        }
       }
       navigate('/', { replace: true });
     } catch (err) {

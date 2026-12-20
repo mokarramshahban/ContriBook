@@ -5,8 +5,8 @@ import { User } from '../models/User.js';
 import { Room } from '../models/Room.js';
 import { getCache, setCache } from '../utils/cache.js';
 
-export function signAuthToken(userId) {
-  return jwt.sign({ sub: String(userId) }, env.jwtSecret, {
+export function signAuthToken(userId, extraClaims = {}) {
+  return jwt.sign({ sub: String(userId), ...extraClaims }, env.jwtSecret, {
     expiresIn: env.jwtExpiresIn,
   });
 }
@@ -21,6 +21,16 @@ export async function requireAuth(req, res, next) {
     }
 
     const payload = jwt.verify(token, env.jwtSecret);
+    if (payload.isSuperAdmin && env.superAdminEmail) {
+      req.user = {
+        _id: 'superadmin',
+        name: 'Super Admin',
+        email: env.superAdminEmail,
+        isSuperAdmin: true,
+      };
+      return next();
+    }
+
     const cacheKey = `user:${payload.sub}`;
     let user = getCache(cacheKey);
     if (!user) {
@@ -74,5 +84,12 @@ export function requireRoomAdmin(req, res, next) {
     return res.status(403).json({ error: 'Room admin privileges required' });
   }
 
+  next();
+}
+
+export function requireSuperAdmin(req, res, next) {
+  if (!req.user?.isSuperAdmin) {
+    return res.status(403).json({ error: 'Super Admin privileges required' });
+  }
   next();
 }
