@@ -579,14 +579,14 @@ export function RoomDashboardPage() {
               {simplifiedDebts.map((debt, idx) => (
                 <div
                   key={`${debt.from._id}-${debt.to._id}-${idx}`}
-                  className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-950 border border-slate-800"
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 p-3.5 rounded-xl bg-slate-950 border border-slate-800"
                 >
-                  <div className="text-sm">
+                  <div className="text-sm leading-snug">
                     <span className="font-semibold text-rose-300">{debt.from.name}</span>
                     <span className="text-slate-400 mx-1.5">owes</span>
                     <span className="font-semibold text-emerald-300">{debt.to.name}</span>
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center justify-between sm:justify-end gap-3">
                     <span className="font-bold text-white text-sm">
                       {formatCurrency(debt.amount, currency)}
                     </span>
@@ -597,7 +597,7 @@ export function RoomDashboardPage() {
                           preset: debt,
                         })
                       }
-                      className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 cursor-pointer"
+                      className="px-3 py-1.5 sm:py-1 rounded-lg text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 cursor-pointer"
                     >
                       Settle
                     </button>
