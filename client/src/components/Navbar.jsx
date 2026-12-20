@@ -3,8 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   Bell,
   CheckCheck,
-  KeyRound,
-  LogOut,
+  User,
   Volume2,
   VolumeX,
   Wallet,
@@ -13,7 +12,6 @@ import { apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { formatDate } from '../utils/format';
 import { playNotificationSound } from '../utils/sound';
-import { RecoveryKeyModal } from './RecoveryKeyModal';
 
 const READ_KEY = 'contribook_read_notifications';
 const SOUND_KEY = 'contribook_notification_sound';
@@ -22,7 +20,6 @@ export function Navbar() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
-  const [showKeyModal, setShowKeyModal] = useState(false);
   const [showNotifs, setShowNotifs] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [readIds, setReadIds] = useState(() => {
@@ -146,11 +143,6 @@ export function Navbar() {
 
           {user && (
             <div className="flex items-center gap-2 sm:gap-3">
-              <div className="text-right hidden sm:block">
-                <p className="text-sm font-medium text-slate-200">{user.name}</p>
-                <p className="text-xs text-slate-400">{user.email}</p>
-              </div>
-
               {/* Notification Bell */}
               <div className="relative" ref={dropdownRef}>
                 <button
@@ -243,30 +235,21 @@ export function Navbar() {
                 )}
               </div>
 
-              <button
-                onClick={() => setShowKeyModal(true)}
-                title="Download 16-character Secret Recovery Key"
-                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-emerald-300 hover:text-emerald-200 bg-slate-900 hover:bg-slate-800 border border-slate-800 transition cursor-pointer"
+              <Link
+                to="/profile"
+                title="Profile & Settings"
+                aria-label="Profile & Settings"
+                className="inline-flex items-center gap-2 p-2 sm:px-3 sm:py-1.5 rounded-lg text-slate-300 hover:text-white bg-slate-900 hover:bg-slate-800 border border-slate-800 transition"
               >
-                <KeyRound className="w-4 h-4" />
-                <span className="hidden xs:inline sm:inline">Secret Key</span>
-              </button>
-              <button
-                onClick={() => {
-                  if (window.confirm('Are you sure you want to logout?')) {
-                    logout();
-                  }
-                }}
-                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-300 hover:text-white bg-slate-900 hover:bg-slate-800 border border-slate-800 transition cursor-pointer"
-              >
-                <LogOut className="w-4 h-4" />
-                <span>Logout</span>
-              </button>
+                <User className="w-4 h-4 text-emerald-400" />
+                <span className="hidden sm:inline text-sm font-medium">
+                  {user.name}
+                </span>
+              </Link>
             </div>
           )}
         </div>
       </header>
-      {showKeyModal && <RecoveryKeyModal onClose={() => setShowKeyModal(false)} />}
     </>
   );
 }

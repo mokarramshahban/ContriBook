@@ -17,6 +17,11 @@ export const changePasswordSchema = z.object({
   newPassword: z.string().min(6, 'New password must be at least 6 characters').max(128),
 });
 
+export const updateProfileSchema = z.object({
+  name: z.string().trim().min(2, 'Name must be at least 2 characters').max(80),
+  email: z.string().trim().email('Valid email is required').toLowerCase(),
+});
+
 export const resetWithKeySchema = z.object({
   email: z.string().trim().email('Valid email is required').toLowerCase(),
   recoveryKey: z.string().trim().min(16, '16-character secret key is required'),

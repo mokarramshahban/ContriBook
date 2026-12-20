@@ -71,6 +71,15 @@ export function AuthProvider({ children }) {
     return data.user;
   }
 
+  async function updateProfile(name, email) {
+    const data = await apiRequest('/api/auth/profile', {
+      method: 'PATCH',
+      body: JSON.stringify({ name, email }),
+    });
+    setUser(data.user);
+    return data.user;
+  }
+
   async function generateRecoveryKey() {
     const data = await apiRequest('/api/auth/recovery-key', {
       method: 'POST',
@@ -93,6 +102,7 @@ export function AuthProvider({ children }) {
         login,
         register,
         changePassword,
+        updateProfile,
         generateRecoveryKey,
         logout,
       }}
