@@ -8,6 +8,7 @@ import {
   registerSchema,
   loginSchema,
   changePasswordSchema,
+  updateProfileSchema,
   resetWithKeySchema,
 } from '../validators/schemas.js';
 
@@ -84,6 +85,37 @@ router.post('/login', authLimiter, async (req, res, next) => {
 
 router.get('/me', requireAuth, (req, res) => {
   res.json({ user: serializeUser(req.user) });
+});
+
+router.patch('/profile', requireAuth, async (req, res, next) => {
+  try {
+    const data = updateProfileSchema.parse(req.body);
+    const conflict = await User.findOne({
+      email: data.email,
+      _id: { $ne: req.user._id },
+    });
+    if (conflict) {
+      return res
+        .status(409)
+        .json({ error: 'Another account is already using this email' });
+    }
+
+    const user = await User.findById(req.user._id);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    user.name = data.name;
+    user.email = data.email;
+    await user.save();
+
+    return res.json({
+      message: 'Profile updated successfully',
+      user: serializeUser(user),
+    });
+  } catch (err) {
+    next(err);
+  }
 });
 
 router.post('/change-password', requireAuth, async (req, res, next) => {

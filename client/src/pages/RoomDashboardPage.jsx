@@ -560,136 +560,79 @@ export function RoomDashboardPage() {
         </div>
       </div>
 
-      {/* Who Owes Whom + Member Balances */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <section className="rounded-2xl bg-slate-900 border border-slate-800 p-5">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="font-semibold text-white">Who Owes Whom (Simplified)</h2>
-            <span className="text-xs text-slate-400">
-              {simplifiedDebts.length} {simplifiedDebts.length === 1 ? 'transfer' : 'transfers'}
-            </span>
+      {/* Who Owes Whom */}
+      <section className="rounded-2xl bg-slate-900 border border-slate-800 p-5">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="font-semibold text-white">Who Owes Whom (Simplified)</h2>
+          <span className="text-xs text-slate-400">
+            {simplifiedDebts.length} {simplifiedDebts.length === 1 ? 'transfer' : 'transfers'}
+          </span>
+        </div>
+
+        {simplifiedDebts.length === 0 ? (
+          <div className="py-8 text-center text-sm text-slate-400">
+            Everyone is settled up in this room.
           </div>
-
-          {simplifiedDebts.length === 0 ? (
-            <div className="py-8 text-center text-sm text-slate-400">
-              Everyone is settled up in this room.
-            </div>
-          ) : (
-            <div className="space-y-2.5">
-              {simplifiedDebts.map((debt, idx) => (
-                <div
-                  key={`${debt.from._id}-${debt.to._id}-${idx}`}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 p-3.5 rounded-xl bg-slate-950 border border-slate-800"
-                >
-                  <div className="text-sm leading-snug">
-                    <span className="font-semibold text-rose-300">{debt.from.name}</span>
-                    <span className="text-slate-400 mx-1.5">owes</span>
-                    <span className="font-semibold text-emerald-300">{debt.to.name}</span>
-                  </div>
-                  <div className="flex items-center justify-between sm:justify-end gap-3">
-                    <span className="font-bold text-white text-sm">
-                      {formatCurrency(debt.amount, currency)}
-                    </span>
-                    <button
-                      onClick={() =>
-                        setSettleModalState({
-                          open: true,
-                          preset: debt,
-                        })
-                      }
-                      className="px-3 py-1.5 sm:py-1 rounded-lg text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 cursor-pointer"
-                    >
-                      Settle
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <section className="rounded-2xl bg-slate-900 border border-slate-800 p-5">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="font-semibold text-white flex items-center gap-2">
-              <Users className="w-4 h-4 text-slate-400" />
-              <span>Roommates ({balances.length})</span>
-            </h2>
-          </div>
-
+        ) : (
           <div className="space-y-2.5">
-            {balances.map((b) => (
+            {simplifiedDebts.map((debt, idx) => (
               <div
-                key={b.user._id}
-                className="flex items-center justify-between p-3 rounded-xl bg-slate-950 border border-slate-800"
+                key={`${debt.from._id}-${debt.to._id}-${idx}`}
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 p-3.5 rounded-xl bg-slate-950 border border-slate-800"
               >
-                <div>
-                  <p className="text-sm font-medium text-white">
-                    {b.user.name}
-                    {String(b.user._id) === String(user._id) && (
-                      <span className="ml-2 text-xs text-emerald-400">(You)</span>
-                    )}
-                  </p>
-                  <p className="text-xs text-slate-400">
-                    Paid {formatCurrency(b.paid, currency)} · Share{' '}
-                    {formatCurrency(b.share, currency)}
-                  </p>
+                <div className="text-sm leading-snug">
+                  <span className="font-semibold text-rose-300">{debt.from.name}</span>
+                  <span className="text-slate-400 mx-1.5">owes</span>
+                  <span className="font-semibold text-emerald-300">{debt.to.name}</span>
                 </div>
-                <div className="flex items-center gap-2">
-                  <span
-                    className={`text-sm font-bold ${
-                      b.net > 0
-                        ? 'text-emerald-400'
-                        : b.net < 0
-                        ? 'text-rose-400'
-                        : 'text-slate-400'
-                    }`}
-                  >
-                    {b.net > 0 ? '+' : ''}
-                    {formatCurrency(b.net, currency)}
+                <div className="flex items-center justify-between sm:justify-end gap-3">
+                  <span className="font-bold text-white text-sm">
+                    {formatCurrency(debt.amount, currency)}
                   </span>
-                  {isAdmin && String(b.user._id) !== String(user._id) && (
-                    <button
-                      type="button"
-                      onClick={() => handleResetMemberPassword(b.user)}
-                      title={`Reset password for ${b.user.name}`}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-amber-300 hover:bg-slate-800 cursor-pointer"
-                    >
-                      <KeyRound className="w-3.5 h-3.5" />
-                    </button>
-                  )}
+                  <button
+                    onClick={() =>
+                      setSettleModalState({
+                        open: true,
+                        preset: debt,
+                      })
+                    }
+                    className="px-3 py-1.5 sm:py-1 rounded-lg text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 cursor-pointer"
+                  >
+                    Settle
+                  </button>
                 </div>
               </div>
             ))}
           </div>
-        </section>
-      </div>
+        )}
+      </section>
 
       {/* Chronological Activity Feed & Passbook */}
       <section className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
+          <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
             <button
               type="button"
               onClick={() => setActiveTab('ledger')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-sm font-semibold border transition cursor-pointer ${
+              className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl text-xs sm:text-sm font-semibold border transition whitespace-nowrap cursor-pointer ${
                 activeTab === 'ledger'
                   ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
                   : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
               }`}
             >
-              <List className="w-4 h-4" />
-              <span>Activity &amp; Ledger</span>
+              <List className="w-4 h-4 shrink-0" />
+              <span>Ledger</span>
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('passbook')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-sm font-semibold border transition cursor-pointer ${
+              className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl text-xs sm:text-sm font-semibold border transition whitespace-nowrap cursor-pointer ${
                 activeTab === 'passbook'
                   ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
                   : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
               }`}
             >
-              <BookOpen className="w-4 h-4" />
+              <BookOpen className="w-4 h-4 shrink-0" />
               <span>Passbook (+/-)</span>
             </button>
           </div>
@@ -1017,7 +960,7 @@ export function RoomDashboardPage() {
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-3 self-end sm:self-center">
+                    <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-800/80 w-full sm:w-auto">
                       <span className="text-base font-bold text-white">
                         {formatCurrency(exp.amount, currency)}
                       </span>
@@ -1080,7 +1023,7 @@ export function RoomDashboardPage() {
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-3 self-end sm:self-center">
+                  <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-sky-500/20 w-full sm:w-auto">
                     <span className="text-base font-bold text-sky-300">
                       {formatCurrency(st.amount, currency)}
                     </span>
@@ -1147,31 +1090,27 @@ export function RoomDashboardPage() {
                 return (
                   <div
                     key={b.user._id}
-                    className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-950 border border-slate-800"
+                    className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5"
                   >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-medium text-white text-sm">
-                          {b.user.name}
-                        </span>
-                        {isSelf && (
-                          <span className="text-[11px] text-emerald-400">(You)</span>
-                        )}
-                        <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 uppercase">
-                          {isRoomAdmin ? 'Admin' : 'Member'}
-                        </span>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-medium text-white text-sm">
+                            {b.user.name}
+                          </span>
+                          {isSelf && (
+                            <span className="text-[11px] text-emerald-400">(You)</span>
+                          )}
+                          <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 uppercase">
+                            {isRoomAdmin ? 'Admin' : 'Member'}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-400 break-all mt-0.5">
+                          {b.user.email}
+                        </p>
                       </div>
-                      <p className="text-xs text-slate-400 truncate mt-0.5">
-                        {b.user.email}
-                      </p>
-                      <p className="text-xs text-slate-500 mt-1">
-                        Paid {formatCurrency(b.paid, currency)} · Share{' '}
-                        {formatCurrency(b.share, currency)}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
                       <span
-                        className={`text-sm font-bold ${
+                        className={`text-sm font-bold shrink-0 ${
                           b.net > 0
                             ? 'text-emerald-400'
                             : b.net < 0
@@ -1182,8 +1121,15 @@ export function RoomDashboardPage() {
                         {b.net > 0 ? '+' : ''}
                         {formatCurrency(b.net, currency)}
                       </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
+                      <p className="text-xs text-slate-500">
+                        Paid {formatCurrency(b.paid, currency)} · Share{' '}
+                        {formatCurrency(b.share, currency)}
+                      </p>
                       {isAdmin && !isSelf && (
-                        <>
+                        <div className="flex items-center gap-1 shrink-0">
                           {String(room.createdBy) !== String(b.user._id) && (
                             <button
                               type="button"
@@ -1223,7 +1169,7 @@ export function RoomDashboardPage() {
                               <UserMinus className="w-4 h-4" />
                             </button>
                           )}
-                        </>
+                        </div>
                       )}
                     </div>
                   </div>

@@ -7,6 +7,7 @@ import { LoginPage } from './pages/LoginPage';
 import { ChangePasswordPage } from './pages/ChangePasswordPage';
 import { RoomsPage } from './pages/RoomsPage';
 import { RoomDashboardPage } from './pages/RoomDashboardPage';
+import { ProfilePage } from './pages/ProfilePage';
 
 function AppRoutes() {
   const { user, loading, wakingUp } = useAuth();
@@ -34,6 +35,7 @@ function AppRoutes() {
         <Routes>
           <Route path="/" element={<RoomsPage />} />
           <Route path="/rooms/:roomId" element={<RoomDashboardPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       )}
