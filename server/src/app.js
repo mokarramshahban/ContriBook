@@ -7,6 +7,7 @@ import roomsRouter from './routes/rooms.js';
 import expensesRouter from './routes/expenses.js';
 import settlementsRouter from './routes/settlements.js';
 import activityRouter from './routes/activity.js';
+import notificationsRouter from './routes/notifications.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
 export function createApp() {
@@ -30,6 +31,7 @@ export function createApp() {
 
   app.use('/api/health', healthRouter);
   app.use('/api/auth', authRouter);
+  app.use('/api/notifications', notificationsRouter);
   app.use('/api/rooms', roomsRouter);
   app.use('/api/rooms/:roomId/expenses', expensesRouter);
   app.use('/api/rooms/:roomId/settlements', settlementsRouter);

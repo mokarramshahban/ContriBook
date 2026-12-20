@@ -22,3 +22,9 @@ docs/.obsidian/workspace.json
 # OS / Editor
 .DS_Store
 Thumbs.db
+
+# Local demo / seed data (never push to GitHub)
+*seed*
+*.seed.js
+*.seed.json
+server/src/utils/seed*
