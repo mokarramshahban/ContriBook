@@ -33,9 +33,25 @@ export function RoomDashboardPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
 
-  const [roomData, setRoomData] = useState(null);
-  const [activity, setActivity] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [roomData, setRoomData] = useState(() => {
+    try {
+      const raw = sessionStorage.getItem(`contribook_room_${roomId}`);
+      return raw ? JSON.parse(raw).roomData : null;
+    } catch {
+      return null;
+    }
+  });
+  const [activity, setActivity] = useState(() => {
+    try {
+      const raw = sessionStorage.getItem(`contribook_room_${roomId}`);
+      return raw ? JSON.parse(raw).activity : [];
+    } catch {
+      return [];
+    }
+  });
+  const [loading, setLoading] = useState(() => {
+    return !sessionStorage.getItem(`contribook_room_${roomId}`);
+  });
   const [error, setError] = useState('');
 
   // View & Filters
@@ -91,19 +107,40 @@ export function RoomDashboardPage() {
         params.set('endDate', end.toISOString().slice(0, 10));
       }
 
-      const [details, feed, fullFeed] = await Promise.all([
+      const queryStr = params.toString();
+      const needsSeparateFullFeed =
+        activeTab === 'passbook' && queryStr.length > 0;
+
+      const requests = [
         apiRequest(`/api/rooms/${roomId}`),
-        apiRequest(`/api/rooms/${roomId}/activity?${params.toString()}`),
-        apiRequest(`/api/rooms/${roomId}/activity`),
-      ]);
+        apiRequest(`/api/rooms/${roomId}/activity${queryStr ? `?${queryStr}` : ''}`),
+      ];
+      if (needsSeparateFullFeed) {
+        requests.push(apiRequest(`/api/rooms/${roomId}/activity`));
+      }
+
+      const [details, feed, fullFeed] = await Promise.all(requests);
 
       setRoomData(details);
       setActivity(feed.activity);
-      setAllActivity(fullFeed.activity);
+      if (fullFeed) {
+        setAllActivity(fullFeed.activity);
+      } else if (!queryStr) {
+        setAllActivity(feed.activity);
+        try {
+          sessionStorage.setItem(
+            `contribook_room_${roomId}`,
+            JSON.stringify({ roomData: details, activity: feed.activity })
+          );
+        } catch {
+          // Ignore storage quota errors
+        }
+      }
       setPassbookMemberId((prev) => prev || String(user._id));
       setError('');
     } catch (err) {
       if (err.status === 404 || err.status === 403 || err.status === 400) {
+        sessionStorage.removeItem(`contribook_room_${roomId}`);
         navigate('/', { replace: true });
         return;
       }
@@ -111,13 +148,13 @@ export function RoomDashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, [roomId, filterMember, filterCategory, filterType, filterMonth, filterYear, filterDate]);
+  }, [roomId, activeTab, filterMember, filterCategory, filterType, filterMonth, filterYear, filterDate, navigate, user._id]);
 
   useEffect(() => {
     loadRoom();
   }, [loadRoom]);
 
-  // Lightweight real-time sync: refresh when tab regains focus or every 15s while visible
+  // Lightweight real-time sync: refresh when tab regains focus or every 45s while visible
   useEffect(() => {
     const onFocusOrVisible = () => {
       if (document.visibilityState === 'visible') {
@@ -126,7 +163,7 @@ export function RoomDashboardPage() {
     };
     window.addEventListener('focus', onFocusOrVisible);
     document.addEventListener('visibilitychange', onFocusOrVisible);
-    const interval = setInterval(onFocusOrVisible, 15000);
+    const interval = setInterval(onFocusOrVisible, 45000);
     return () => {
       window.removeEventListener('focus', onFocusOrVisible);
       document.removeEventListener('visibilitychange', onFocusOrVisible);
@@ -306,8 +343,30 @@ export function RoomDashboardPage() {
 
   if (loading) {
     return (
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
-        <div className="h-40 rounded-2xl bg-slate-900/60 border border-slate-800 animate-pulse" />
+      <main className="max-w-6xl mx-auto px-3.5 sm:px-6 py-5 sm:py-6 space-y-5 sm:space-y-6 animate-pulse">
+        <div className="space-y-2">
+          <div className="h-4 w-24 rounded bg-slate-800" />
+          <div className="h-8 w-52 rounded-lg bg-slate-800" />
+          <div className="h-4 w-64 rounded bg-slate-900" />
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="h-28 rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
+              <div className="h-3 w-28 rounded bg-slate-800" />
+              <div className="h-7 w-32 rounded bg-slate-800" />
+            </div>
+          ))}
+        </div>
+        <div className="h-36 rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
+          <div className="h-4 w-44 rounded bg-slate-800" />
+          <div className="h-14 rounded-xl bg-slate-950 border border-slate-800" />
+        </div>
+        <div className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
+          <div className="h-8 w-56 rounded-xl bg-slate-800" />
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="h-20 rounded-xl bg-slate-950 border border-slate-800" />
+          ))}
+        </div>
       </main>
     );
   }

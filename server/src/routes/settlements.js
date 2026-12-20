@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import { Settlement } from '../models/Settlement.js';
 import { requireAuth, requireRoomMember } from '../middleware/auth.js';
 import { settlementSchema } from '../validators/schemas.js';
+import { invalidateCachePrefix } from '../utils/cache.js';
 
 const router = Router({ mergeParams: true });
 
@@ -55,6 +56,8 @@ router.post('/', async (req, res, next) => {
       .populate('toUser', 'name email')
       .populate('recordedBy', 'name email');
 
+    invalidateCachePrefix(`room:${req.room._id}`);
+    invalidateCachePrefix('notif:');
     res.status(201).json({ settlement: populated });
   } catch (err) {
     next(err);
@@ -98,6 +101,8 @@ router.patch('/:settlementId/confirm', async (req, res, next) => {
       .populate('recordedBy', 'name email')
       .populate('confirmedBy', 'name email');
 
+    invalidateCachePrefix(`room:${req.room._id}`);
+    invalidateCachePrefix('notif:');
     res.json({ settlement: populated });
   } catch (err) {
     next(err);

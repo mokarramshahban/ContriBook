@@ -3,6 +3,7 @@ import { Room } from '../models/Room.js';
 import { Expense } from '../models/Expense.js';
 import { Settlement } from '../models/Settlement.js';
 import { requireAuth } from '../middleware/auth.js';
+import { getCache, setCache } from '../utils/cache.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -10,6 +11,11 @@ router.use(requireAuth);
 router.get('/', async (req, res, next) => {
   try {
     const userId = String(req.user._id);
+    const cacheKey = `notif:${userId}`;
+    const cached = getCache(cacheKey);
+    if (cached) {
+      return res.json({ notifications: cached });
+    }
     const rooms = await Room.find({ 'members.user': req.user._id })
       .select('name currency deletionRequest members')
       .lean();
@@ -127,7 +133,9 @@ router.get('/', async (req, res, next) => {
     }
 
     notifications.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-    res.json({ notifications: notifications.slice(0, 25) });
+    const result = notifications.slice(0, 25);
+    setCache(cacheKey, result, 15_000);
+    res.json({ notifications: result });
   } catch (err) {
     next(err);
   }

@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import { env } from '../config/env.js';
 import { User } from '../models/User.js';
 import { Room } from '../models/Room.js';
+import { getCache, setCache } from '../utils/cache.js';
 
 export function signAuthToken(userId) {
   return jwt.sign({ sub: String(userId) }, env.jwtSecret, {
@@ -20,9 +21,14 @@ export async function requireAuth(req, res, next) {
     }
 
     const payload = jwt.verify(token, env.jwtSecret);
-    const user = await User.findById(payload.sub).select('-passwordHash');
+    const cacheKey = `user:${payload.sub}`;
+    let user = getCache(cacheKey);
     if (!user) {
-      return res.status(401).json({ error: 'Invalid or expired token' });
+      user = await User.findById(payload.sub).select('-passwordHash').lean();
+      if (!user) {
+        return res.status(401).json({ error: 'Invalid or expired token' });
+      }
+      setCache(cacheKey, user, 30_000);
     }
 
     req.user = user;

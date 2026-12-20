@@ -4,6 +4,7 @@ import { Expense } from '../models/Expense.js';
 import { requireAuth, requireRoomMember } from '../middleware/auth.js';
 import { expenseSchema } from '../validators/schemas.js';
 import { buildExpenseSplits } from '../services/balanceService.js';
+import { invalidateCachePrefix } from '../utils/cache.js';
 
 const router = Router({ mergeParams: true });
 
@@ -81,6 +82,8 @@ router.post('/', async (req, res, next) => {
       .populate('splits.user', 'name email')
       .populate('createdBy', 'name email');
 
+    invalidateCachePrefix(`room:${req.room._id}`);
+    invalidateCachePrefix('notif:');
     res.status(201).json({ expense: populated });
   } catch (err) {
     next(err);
@@ -136,6 +139,8 @@ router.patch('/:expenseId', async (req, res, next) => {
       .populate('splits.user', 'name email')
       .populate('createdBy', 'name email');
 
+    invalidateCachePrefix(`room:${req.room._id}`);
+    invalidateCachePrefix('notif:');
     res.json({ expense: populated });
   } catch (err) {
     next(err);
@@ -168,6 +173,8 @@ router.delete('/:expenseId', async (req, res, next) => {
     }
 
     await expense.deleteOne();
+    invalidateCachePrefix(`room:${req.room._id}`);
+    invalidateCachePrefix('notif:');
     res.json({ message: 'Expense deleted' });
   } catch (err) {
     next(err);
