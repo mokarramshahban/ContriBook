@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   Bell,
   CheckCheck,
+  LogOut,
+  ShieldCheck,
   User,
   Volume2,
   VolumeX,
@@ -38,7 +40,7 @@ export function Navbar() {
   const dropdownRef = useRef(null);
 
   const fetchNotifications = useCallback(async () => {
-    if (!user) return;
+    if (!user || user.isSuperAdmin) return;
     try {
       const data = await apiRequest('/api/notifications');
       const items = data.notifications || [];
@@ -69,7 +71,7 @@ export function Navbar() {
   }, [user, readIds, soundEnabled]);
 
   useEffect(() => {
-    if (!user) {
+    if (!user || user.isSuperAdmin) {
       setNotifications([]);
       initialLoadRef.current = true;
       knownIdsRef.current = new Set();
@@ -141,7 +143,26 @@ export function Navbar() {
             </div>
           </Link>
 
-          {user && (
+          {user && user.isSuperAdmin ? (
+            <div className="flex items-center gap-2 sm:gap-3">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>Super Admin</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.confirm('Are you sure you want to logout?')) {
+                    logout();
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-300 hover:text-white bg-slate-900 hover:bg-slate-800 border border-slate-800 transition cursor-pointer"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>Logout</span>
+              </button>
+            </div>
+          ) : user && (
             <div className="flex items-center gap-2 sm:gap-3">
               {/* Notification Bell */}
               <div className="relative" ref={dropdownRef}>

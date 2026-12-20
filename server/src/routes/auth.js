@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
+import { env } from '../config/env.js';
 import { User } from '../models/User.js';
 import { requireAuth, signAuthToken } from '../middleware/auth.js';
 import { createRateLimiter } from '../middleware/rateLimit.js';
@@ -23,7 +24,15 @@ function serializeUser(user) {
     email: user.email,
     mustChangePassword: Boolean(user.mustChangePassword),
     hasRecoveryKey: Boolean(user.hasRecoveryKey),
+    approvalStatus: user.approvalStatus || 'approved',
+    isSuperAdmin: Boolean(user.isSuperAdmin),
   };
+}
+
+function safeEqualSecret(a, b) {
+  const hashA = crypto.createHash('sha256').update(String(a)).digest();
+  const hashB = crypto.createHash('sha256').update(String(b)).digest();
+  return crypto.timingSafeEqual(hashA, hashB);
 }
 
 function normalizeRecoveryKey(raw) {
@@ -33,18 +42,31 @@ function normalizeRecoveryKey(raw) {
 router.post('/register', authLimiter, async (req, res, next) => {
   try {
     const data = registerSchema.parse(req.body);
+    if (env.superAdminEmail && data.email === env.superAdminEmail) {
+      return res.status(409).json({ error: 'This email is reserved' });
+    }
+
     const existing = await User.findOne({ email: data.email });
     if (existing) {
       return res.status(409).json({ error: 'An account with this email already exists' });
     }
 
+    const requiresApproval = Boolean(env.superAdminEmail && env.superAdminPassword);
     const passwordHash = await bcrypt.hash(data.password, 10);
     const user = await User.create({
       name: data.name,
       email: data.email,
       passwordHash,
       mustChangePassword: false,
+      approvalStatus: requiresApproval ? 'pending' : 'approved',
     });
+
+    if (requiresApproval) {
+      return res.status(201).json({
+        pendingApproval: true,
+        message: 'Account created! Awaiting Super Admin approval before you can sign in.',
+      });
+    }
 
     const token = signAuthToken(user._id);
     return res.status(201).json({ token, user: serializeUser(user) });
@@ -56,8 +78,37 @@ router.post('/register', authLimiter, async (req, res, next) => {
 router.post('/login', authLimiter, async (req, res, next) => {
   try {
     const data = loginSchema.parse(req.body);
-    const user = await User.findOne({ email: data.email }).select('+passwordHash');
     const attemptsLeft = req.rateLimit?.remaining;
+
+    if (
+      env.superAdminEmail &&
+      env.superAdminPassword &&
+      data.email === env.superAdminEmail
+    ) {
+      if (!safeEqualSecret(data.password, env.superAdminPassword)) {
+        return res.status(401).json({
+          error:
+            attemptsLeft !== undefined
+              ? `Invalid email or password (${attemptsLeft} ${attemptsLeft === 1 ? 'attempt' : 'attempts'} left)`
+              : 'Invalid email or password',
+        });
+      }
+
+      const token = signAuthToken('superadmin', { isSuperAdmin: true });
+      return res.json({
+        token,
+        user: {
+          _id: 'superadmin',
+          name: 'Super Admin',
+          email: env.superAdminEmail,
+          mustChangePassword: false,
+          hasRecoveryKey: false,
+          isSuperAdmin: true,
+        },
+      });
+    }
+
+    const user = await User.findOne({ email: data.email }).select('+passwordHash');
     if (!user) {
       return res.status(401).json({
         error:
@@ -74,6 +125,18 @@ router.post('/login', authLimiter, async (req, res, next) => {
           attemptsLeft !== undefined
             ? `Invalid email or password (${attemptsLeft} ${attemptsLeft === 1 ? 'attempt' : 'attempts'} left)`
             : 'Invalid email or password',
+      });
+    }
+
+    if (user.approvalStatus === 'pending') {
+      return res.status(403).json({
+        error: 'Your account is pending Super Admin approval.',
+      });
+    }
+
+    if (user.approvalStatus === 'rejected') {
+      return res.status(403).json({
+        error: 'Your account registration was declined by the Super Admin.',
       });
     }
 

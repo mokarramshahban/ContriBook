@@ -70,6 +70,7 @@ npm test
    - `JWT_SECRET`: A strong random secret string
    - `CLIENT_URL`: Your Vercel frontend URL (e.g., `https://contribook.vercel.app`)
    - `USE_IN_MEMORY_DB`: `false`
+   - `SUPER_ADMIN_EMAIL` & `SUPER_ADMIN_PASSWORD` *(optional)*: When set, new self-registered users stay `pending` until the Super Admin signs in and approves them.
 5. Verify `https://<your-render-service>.onrender.com/api/health` returns `{ "status": "ok" }`.
 6. *(Optional)* Render free-tier instances sleep after 15 minutes of inactivity (taking ~30–50s to wake up). To keep it awake, point a free external cron monitor (e.g., cron-job.org or UptimeRobot) at `GET /api/health` every 10–14 minutes.
 

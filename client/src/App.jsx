@@ -8,6 +8,7 @@ import { ChangePasswordPage } from './pages/ChangePasswordPage';
 import { RoomsPage } from './pages/RoomsPage';
 import { RoomDashboardPage } from './pages/RoomDashboardPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { SuperAdminPage } from './pages/SuperAdminPage';
 
 function AppRoutes() {
   const { user, loading, wakingUp } = useAuth();
@@ -36,6 +37,11 @@ function AppRoutes() {
       ) : !user ? (
         <Routes>
           <Route path="/" element={<LoginPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      ) : user.isSuperAdmin ? (
+        <Routes>
+          <Route path="/" element={<SuperAdminPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       ) : user.mustChangePassword ? (
