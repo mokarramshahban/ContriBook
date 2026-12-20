@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import { User } from '../models/User.js';
 import { requireAuth, signAuthToken } from '../middleware/auth.js';
 import { createRateLimiter } from '../middleware/rateLimit.js';
+import { invalidateCachePrefix } from '../utils/cache.js';
 import {
   registerSchema,
   loginSchema,
@@ -108,6 +109,7 @@ router.patch('/profile', requireAuth, async (req, res, next) => {
     user.name = data.name;
     user.email = data.email;
     await user.save();
+    invalidateCachePrefix(`user:${user._id}`);
 
     return res.json({
       message: 'Profile updated successfully',
@@ -134,6 +136,7 @@ router.post('/change-password', requireAuth, async (req, res, next) => {
     user.passwordHash = await bcrypt.hash(data.newPassword, 10);
     user.mustChangePassword = false;
     await user.save();
+    invalidateCachePrefix(`user:${user._id}`);
 
     return res.json({
       message: 'Password updated successfully',
@@ -157,6 +160,7 @@ router.post('/recovery-key', requireAuth, async (req, res, next) => {
     user.recoveryKeyHash = await bcrypt.hash(rawKey, 10);
     user.hasRecoveryKey = true;
     await user.save();
+    invalidateCachePrefix(`user:${user._id}`);
 
     return res.json({
       recoveryKey: formattedKey,
@@ -198,6 +202,7 @@ router.post('/reset-with-key', authLimiter, async (req, res, next) => {
     user.recoveryKeyHash = null;
     user.hasRecoveryKey = false;
     await user.save();
+    invalidateCachePrefix(`user:${user._id}`);
 
     return res.json({
       message: 'Password reset successfully. Sign in and download a new recovery key.',

@@ -2,30 +2,54 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import { apiRequest, getToken, pingHealth, setToken } from '../api/client';
 
 const AuthContext = createContext(null);
+const USER_CACHE_KEY = 'contribook_user';
+
+function readCachedUser() {
+  try {
+    if (!getToken()) return null;
+    const raw = localStorage.getItem(USER_CACHE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedUser(user) {
+  if (user) {
+    localStorage.setItem(USER_CACHE_KEY, JSON.stringify(user));
+  } else {
+    localStorage.removeItem(USER_CACHE_KEY);
+  }
+}
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState(() => readCachedUser());
+  const [loading, setLoading] = useState(() => Boolean(getToken()) && !readCachedUser());
   const [wakingUp, setWakingUp] = useState(false);
 
   useEffect(() => {
     let active = true;
     const wakeTimer = setTimeout(() => {
       if (active) setWakingUp(true);
-    }, 1200);
+    }, 1500);
 
     async function init() {
       try {
-        await pingHealth();
-        if (active) setWakingUp(false);
-
         if (getToken()) {
           const data = await apiRequest('/api/auth/me');
-          if (active) setUser(data.user);
+          if (active) {
+            setUser(data.user);
+            writeCachedUser(data.user);
+          }
+        } else {
+          await pingHealth();
         }
-      } catch {
-        setToken(null);
-        if (active) setUser(null);
+      } catch (err) {
+        if (err?.status === 401) {
+          setToken(null);
+          writeCachedUser(null);
+          if (active) setUser(null);
+        }
       } finally {
         clearTimeout(wakeTimer);
         if (active) {
@@ -48,6 +72,7 @@ export function AuthProvider({ children }) {
       body: JSON.stringify({ email, password }),
     });
     setToken(data.token);
+    writeCachedUser(data.user);
     setUser(data.user);
     return data.user;
   }
@@ -58,6 +83,7 @@ export function AuthProvider({ children }) {
       body: JSON.stringify({ name, email, password }),
     });
     setToken(data.token);
+    writeCachedUser(data.user);
     setUser(data.user);
     return data.user;
   }
@@ -67,6 +93,7 @@ export function AuthProvider({ children }) {
       method: 'POST',
       body: JSON.stringify({ currentPassword, newPassword }),
     });
+    writeCachedUser(data.user);
     setUser(data.user);
     return data.user;
   }
@@ -76,6 +103,7 @@ export function AuthProvider({ children }) {
       method: 'PATCH',
       body: JSON.stringify({ name, email }),
     });
+    writeCachedUser(data.user);
     setUser(data.user);
     return data.user;
   }
@@ -84,12 +112,14 @@ export function AuthProvider({ children }) {
     const data = await apiRequest('/api/auth/recovery-key', {
       method: 'POST',
     });
+    writeCachedUser(data.user);
     setUser(data.user);
     return data.recoveryKey;
   }
 
   function logout() {
     setToken(null);
+    writeCachedUser(null);
     setUser(null);
   }
 

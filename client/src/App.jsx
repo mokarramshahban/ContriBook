@@ -19,13 +19,24 @@ function AppRoutes() {
       <UpdatePrompt />
 
       {loading ? (
-        <div className="min-h-[calc(100vh-4rem)] flex flex-col items-center justify-center gap-3 text-slate-400 text-sm">
-          <div className="w-8 h-8 rounded-full border-2 border-emerald-500 border-t-transparent animate-spin" />
-          <p>{wakingUp ? 'Please wait, the server is loading...' : 'Loading...'}</p>
-        </div>
+        <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6 animate-pulse">
+          <div className="space-y-2">
+            <div className="h-7 w-48 rounded-lg bg-slate-800" />
+            <div className="h-4 w-72 rounded bg-slate-900" />
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {[1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="h-44 rounded-2xl bg-slate-900/70 border border-slate-800"
+              />
+            ))}
+          </div>
+        </main>
       ) : !user ? (
         <Routes>
-          <Route path="*" element={<LoginPage />} />
+          <Route path="/" element={<LoginPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       ) : user.mustChangePassword ? (
         <Routes>

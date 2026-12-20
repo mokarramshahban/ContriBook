@@ -16,6 +16,11 @@ import {
   addParticipantSchema,
 } from '../validators/schemas.js';
 import { computeRoomBalances } from '../services/balanceService.js';
+import {
+  getCache,
+  setCache,
+  invalidateCachePrefix,
+} from '../utils/cache.js';
 
 const router = Router();
 
@@ -30,35 +35,59 @@ router.get('/', async (req, res, next) => {
   try {
     const rooms = await Room.find({ 'members.user': req.user._id })
       .populate('members.user', 'name email')
-      .sort({ updatedAt: -1 });
+      .sort({ updatedAt: -1 })
+      .lean();
 
-    const enriched = await Promise.all(
-      rooms.map(async (room) => {
-        const [expenses, settlements] = await Promise.all([
-          Expense.find({ room: room._id }).lean(),
-          Settlement.find({ room: room._id }).lean(),
-        ]);
-        const { totalRoomSpend, balances } = computeRoomBalances({
-          members: room.members,
-          expenses,
-          settlements,
-        });
-        const mine = balances.find(
-          (b) => String(b.user._id) === String(req.user._id)
-        );
-        return {
-          _id: room._id,
-          name: room.name,
-          description: room.description,
-          location: room.location,
-          currency: room.currency,
-          memberCount: room.members.length,
-          totalRoomSpend,
-          yourNetBalance: mine ? mine.net : 0,
-          updatedAt: room.updatedAt,
-        };
-      })
-    );
+    if (rooms.length === 0) {
+      return res.json({ rooms: [] });
+    }
+
+    const roomIds = rooms.map((r) => r._id);
+    const [allExpenses, allSettlements] = await Promise.all([
+      Expense.find({ room: { $in: roomIds } })
+        .select('room amount paidBy splits')
+        .lean(),
+      Settlement.find({ room: { $in: roomIds } })
+        .select('room fromUser toUser amount')
+        .lean(),
+    ]);
+
+    const expByRoom = new Map();
+    for (const e of allExpenses) {
+      const k = String(e.room);
+      if (!expByRoom.has(k)) expByRoom.set(k, []);
+      expByRoom.get(k).push(e);
+    }
+
+    const stByRoom = new Map();
+    for (const s of allSettlements) {
+      const k = String(s.room);
+      if (!stByRoom.has(k)) stByRoom.set(k, []);
+      stByRoom.get(k).push(s);
+    }
+
+    const enriched = rooms.map((room) => {
+      const k = String(room._id);
+      const { totalRoomSpend, balances } = computeRoomBalances({
+        members: room.members,
+        expenses: expByRoom.get(k) || [],
+        settlements: stByRoom.get(k) || [],
+      });
+      const mine = balances.find(
+        (b) => String(b.user._id) === String(req.user._id)
+      );
+      return {
+        _id: room._id,
+        name: room.name,
+        description: room.description,
+        location: room.location,
+        currency: room.currency,
+        memberCount: room.members.length,
+        totalRoomSpend,
+        yourNetBalance: mine ? mine.net : 0,
+        updatedAt: room.updatedAt,
+      };
+    });
 
     res.json({ rooms: enriched });
   } catch (err) {
@@ -90,34 +119,38 @@ router.post('/', async (req, res, next) => {
 
 router.get('/:roomId', requireRoomMember, async (req, res, next) => {
   try {
-    const room = await Room.findById(req.room._id).populate(
-      'members.user',
-      'name email'
-    );
-    const [expenses, settlements] = await Promise.all([
-      Expense.find({ room: room._id }).lean(),
-      Settlement.find({ room: room._id }).lean(),
-    ]);
+    const roomId = String(req.room._id);
+    const cacheKey = `room:${roomId}:snapshot`;
+    let snapshot = getCache(cacheKey);
 
-    const { totalRoomSpend, balances, simplifiedDebts } = computeRoomBalances({
-      members: room.members,
-      expenses,
-      settlements,
-    });
+    if (!snapshot) {
+      const [room, expenses, settlements] = await Promise.all([
+        Room.findById(roomId).populate('members.user', 'name email').lean(),
+        Expense.find({ room: roomId }).select('amount paidBy splits').lean(),
+        Settlement.find({ room: roomId }).select('fromUser toUser amount').lean(),
+      ]);
+      const computed = computeRoomBalances({
+        members: room.members,
+        expenses,
+        settlements,
+      });
+      snapshot = { room, ...computed };
+      setCache(cacheKey, snapshot, 30_000);
+    }
 
-    const mine = balances.find(
+    const mine = snapshot.balances.find(
       (b) => String(b.user._id) === String(req.user._id)
     );
 
     res.json({
-      room,
+      room: snapshot.room,
       summary: {
-        totalRoomSpend,
+        totalRoomSpend: snapshot.totalRoomSpend,
         yourTotalPaid: mine ? mine.paid : 0,
         yourNetBalance: mine ? mine.net : 0,
       },
-      balances,
-      simplifiedDebts,
+      balances: snapshot.balances,
+      simplifiedDebts: snapshot.simplifiedDebts,
     });
   } catch (err) {
     next(err);
@@ -132,6 +165,7 @@ router.patch('/:roomId', requireRoomMember, requireRoomAdmin, async (req, res, n
     if (data.location !== undefined) req.room.location = data.location;
     if (data.currency !== undefined) req.room.currency = data.currency.toUpperCase();
     await req.room.save();
+    invalidateCachePrefix(`room:${req.room._id}`);
 
     const populated = await Room.findById(req.room._id).populate(
       'members.user',
@@ -154,8 +188,10 @@ router.delete('/:roomId', requireRoomMember, requireRoomAdmin, async (req, res, 
       Expense.deleteMany({ room: req.room._id }),
       Settlement.deleteMany({ room: req.room._id }),
     ]);
-    await req.room.deleteOne();
-    res.json({ deleted: true, message: 'Room deleted' });
+      await req.room.deleteOne();
+      invalidateCachePrefix(`room:${req.room._id}`);
+      invalidateCachePrefix('notif:');
+      res.json({ deleted: true, message: 'Room deleted' });
   } catch (err) {
     next(err);
   }
@@ -182,6 +218,8 @@ router.post(
         approvals: [req.user._id],
       };
       await req.room.save();
+      invalidateCachePrefix(`room:${req.room._id}`);
+      invalidateCachePrefix('notif:');
 
       const populated = await Room.findById(req.room._id).populate(
         'members.user',
@@ -228,6 +266,8 @@ router.post(
 
       req.room.deletionRequest.approvals = [...approvals];
       await req.room.save();
+      invalidateCachePrefix(`room:${req.room._id}`);
+      invalidateCachePrefix('notif:');
 
       const populated = await Room.findById(req.room._id).populate(
         'members.user',
@@ -251,6 +291,8 @@ router.delete(
         approvals: [],
       };
       await req.room.save();
+      invalidateCachePrefix(`room:${req.room._id}`);
+      invalidateCachePrefix('notif:');
 
       const populated = await Room.findById(req.room._id).populate(
         'members.user',
@@ -306,6 +348,8 @@ router.post(
 
       req.room.members.push({ user: user._id, role: 'member' });
       await req.room.save();
+      invalidateCachePrefix(`room:${req.room._id}`);
+      invalidateCachePrefix('notif:');
 
       const populated = await Room.findById(req.room._id).populate(
         'members.user',
@@ -383,6 +427,8 @@ router.patch(
 
       member.role = role;
       await req.room.save();
+      invalidateCachePrefix(`room:${req.room._id}`);
+      invalidateCachePrefix('notif:');
 
       const populated = await Room.findById(req.room._id).populate(
         'members.user',
@@ -435,6 +481,8 @@ router.delete(
         (m) => String(m.user) !== String(userId)
       );
       await req.room.save();
+      invalidateCachePrefix(`room:${req.room._id}`);
+      invalidateCachePrefix('notif:');
 
       const populated = await Room.findById(req.room._id).populate(
         'members.user',

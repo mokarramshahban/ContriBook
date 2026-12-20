@@ -5,8 +5,17 @@ import { apiRequest } from '../api/client';
 import { formatCurrency } from '../utils/format';
 
 export function RoomsPage() {
-  const [rooms, setRooms] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [rooms, setRooms] = useState(() => {
+    try {
+      const cached = sessionStorage.getItem('contribook_rooms_cache');
+      return cached ? JSON.parse(cached) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [loading, setLoading] = useState(() => {
+    return !sessionStorage.getItem('contribook_rooms_cache');
+  });
   const [showCreate, setShowCreate] = useState(false);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -19,6 +28,11 @@ export function RoomsPage() {
     try {
       const data = await apiRequest('/api/rooms');
       setRooms(data.rooms);
+      try {
+        sessionStorage.setItem('contribook_rooms_cache', JSON.stringify(data.rooms));
+      } catch {
+        // Ignore storage quota errors
+      }
     } finally {
       setLoading(false);
     }
