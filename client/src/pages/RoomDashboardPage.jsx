@@ -7,6 +7,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  Eye,
   KeyRound,
   List,
   MapPin,
@@ -73,6 +74,7 @@ export function RoomDashboardPage() {
   const [showEditRoom, setShowEditRoom] = useState(false);
   const [resetCreds, setResetCreds] = useState(null);
   const [copiedReset, setCopiedReset] = useState(false);
+  const [viewingExpense, setViewingExpense] = useState(null);
   const [expenseModalState, setExpenseModalState] = useState({ open: false, expense: null });
   const [settleModalState, setSettleModalState] = useState({ open: false, preset: null });
 
@@ -1023,26 +1025,36 @@ export function RoomDashboardPage() {
                       <span className="text-base font-bold text-white">
                         {formatCurrency(exp.amount, currency)}
                       </span>
-                      {canModify && (
-                        <div className="flex items-center gap-1">
-                          <button
-                            onClick={() =>
-                              setExpenseModalState({ open: true, expense: exp })
-                            }
-                            title="Edit expense"
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
-                          >
-                            <Pencil className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => handleDeleteExpense(exp._id)}
-                            title="Delete expense"
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800 cursor-pointer"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      )}
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setViewingExpense(exp)}
+                          title="View details"
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-300 hover:bg-slate-800 cursor-pointer"
+                        >
+                          <Eye className="w-4 h-4" />
+                        </button>
+                        {canModify && (
+                          <>
+                            <button
+                              onClick={() =>
+                                setExpenseModalState({ open: true, expense: exp })
+                              }
+                              title="Edit expense"
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+                            >
+                              <Pencil className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() => handleDeleteExpense(exp._id)}
+                              title="Delete expense"
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800 cursor-pointer"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </div>
                   </div>
                 );
@@ -1109,6 +1121,92 @@ export function RoomDashboardPage() {
           onClose={() => setShowAddMember(false)}
           onAdded={() => loadRoom()}
         />
+      )}
+
+      {viewingExpense && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-2xl bg-slate-900 border border-slate-800 shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-800">
+              <div className="flex items-center gap-2">
+                <Eye className="w-4 h-4 text-emerald-400" />
+                <h2 className="font-semibold text-white">Expense Details</h2>
+              </div>
+              <button
+                onClick={() => setViewingExpense(null)}
+                className="text-slate-400 hover:text-white p-1 rounded-lg cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-lg font-bold text-white">
+                    {viewingExpense.description}
+                  </h3>
+                  <div className="flex items-center gap-2 mt-1">
+                    <span className="text-[11px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">
+                      {viewingExpense.category}
+                    </span>
+                    <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
+                      {viewingExpense.splitType}
+                    </span>
+                  </div>
+                </div>
+                <span className="text-xl font-bold text-emerald-400 shrink-0">
+                  {formatCurrency(viewingExpense.amount, currency)}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 text-xs">
+                <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                  <p className="text-slate-400">Paid By</p>
+                  <p className="text-white font-medium mt-0.5">
+                    {viewingExpense.paidBy?.name || 'Unknown'}
+                  </p>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                  <p className="text-slate-400">Date</p>
+                  <p className="text-white font-medium mt-0.5">
+                    {formatDate(viewingExpense.date)}
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
+                  Split Breakdown ({viewingExpense.splits?.length || 0})
+                </p>
+                <div className="divide-y divide-slate-800/80 rounded-xl bg-slate-950 border border-slate-800 max-h-48 overflow-y-auto">
+                  {(viewingExpense.splits || []).map((s, idx) => (
+                    <div
+                      key={s.user?._id || idx}
+                      className="flex items-center justify-between px-3.5 py-2.5 text-sm"
+                    >
+                      <span className="text-slate-200">
+                        {s.user?.name || 'Member'}
+                      </span>
+                      <span className="font-semibold text-white">
+                        {formatCurrency(s.amount, currency)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex justify-end pt-1">
+                <button
+                  type="button"
+                  onClick={() => setViewingExpense(null)}
+                  className="px-4 py-2 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 text-white cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
 
       {showEditRoom && (
