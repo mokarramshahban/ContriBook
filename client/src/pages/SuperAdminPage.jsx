@@ -38,6 +38,8 @@ export function SuperAdminPage() {
   const [roomSearch, setRoomSearch] = useState('');
 
   const [loading, setLoading] = useState(true);
+  const [usersLoading, setUsersLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState('');
   const [error, setError] = useState('');
 
@@ -45,7 +47,8 @@ export function SuperAdminPage() {
   const [resetCreds, setResetCreds] = useState(null);
   const [copiedReset, setCopiedReset] = useState(false);
 
-  const loadAll = useCallback(async () => {
+  const loadAll = useCallback(async ({ isManualRefresh = false } = {}) => {
+    if (isManualRefresh) setRefreshing(true);
     try {
       const userParams = new URLSearchParams();
       if (userFilter !== 'all') userParams.set('status', userFilter);
@@ -69,6 +72,8 @@ export function SuperAdminPage() {
       setError(err.message);
     } finally {
       setLoading(false);
+      setUsersLoading(false);
+      setRefreshing(false);
     }
   }, [userFilter, userSearch, roomSearch]);
 
@@ -182,11 +187,12 @@ export function SuperAdminPage() {
 
         <button
           type="button"
-          onClick={loadAll}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 self-start cursor-pointer"
+          onClick={() => loadAll({ isManualRefresh: true })}
+          disabled={refreshing}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 self-start disabled:opacity-70 cursor-pointer"
         >
-          <RefreshCw className="w-3.5 h-3.5" />
-          <span>Refresh Live Data</span>
+          <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-emerald-400' : ''}`} />
+          <span>{refreshing ? 'Refreshing...' : 'Refresh Live Data'}</span>
         </button>
       </div>
 
@@ -289,7 +295,12 @@ export function SuperAdminPage() {
                 <button
                   key={pill.id}
                   type="button"
-                  onClick={() => setUserFilter(pill.id)}
+                  onClick={() => {
+                    if (pill.id !== userFilter) {
+                      setUsersLoading(true);
+                      setUserFilter(pill.id);
+                    }
+                  }}
                   className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
                     userFilter === pill.id
                       ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
@@ -313,7 +324,7 @@ export function SuperAdminPage() {
             </div>
           </div>
 
-          {loading ? (
+          {loading || usersLoading ? (
             <div className="space-y-3 animate-pulse">
               {[1, 2, 3].map((i) => (
                 <div
